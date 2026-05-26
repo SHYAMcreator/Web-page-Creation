@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Productivity Dashboard</title>
+
+<style>
+/* ===================== ROOT THEME ===================== */
+:root{
+  --bg:#0f172a;
+  --card:#1e293b;
+  --text:#e2e8f0;
+  --accent:#38bdf8;
+  --danger:#ef4444;
+  --success:#22c55e;
+}
+
+.light{
+  --bg:#f1f5f9;
+  --card:#ffffff;
+  --text:#0f172a;
+  --accent:#2563eb;
+}
+
+/* ===================== BASE ===================== */
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  display:flex;
+  height:100vh;
+  overflow:hidden;
+}
+
+/* ===================== SIDEBAR ===================== */
+.sidebar{
+  width:250px;
+  background:var(--card);
+  padding:20px;
+  display:flex;
+  flex-direction:column;
+  gap:15px;
+}
+.sidebar h2{color:var(--accent);}
+.nav-btn{
+  padding:10px;
+  background:transparent;
+  border:none;
+  color:var(--text);
+  text-align:left;
+  cursor:pointer;
+  border-radius:8px;
+}
+.nav-btn:hover{
+  background:var(--accent);
+  color:#fff;
+}
+
+/* ===================== MAIN ===================== */
+.main{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+}
+
+/* TOP BAR */
+.topbar{
+  padding:10px;
+  background:var(--card);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+input,select{
+  padding:8px;
+  border-radius:6px;
+  border:none;
+  outline:none;
+}
+
+/* ===================== CONTENT ===================== */
+.content{
+  padding:15px;
+  overflow:auto;
+}
+
+/* GRID */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:15px;
+}
+
+.card{
+  background:var(--card);
+  padding:15px;
+  border-radius:12px;
+}
+
+/* ===================== BUTTON ===================== */
+button{
+  cursor:pointer;
+  padding:8px;
+  border:none;
+  border-radius:6px;
+  background:var(--accent);
+  color:white;
+}
+
+/* ===================== TASK BOARD ===================== */
+.board{
+  display:flex;
+  gap:10px;
+}
+.column{
+  flex:1;
+  background:var(--card);
+  padding:10px;
+  border-radius:10px;
+  min-height:300px;
+}
+.task{
+  background:var(--bg);
+  padding:8px;
+  margin:5px 0;
+  border-radius:6px;
+  cursor:grab;
+}
+
+/* ===================== TOAST ===================== */
+.toast{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  background:var(--success);
+  padding:10px 15px;
+  border-radius:8px;
+  display:none;
+}
+
+/* ===================== CALENDAR ===================== */
+.calendar{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:5px;
+}
+.day{
+  padding:10px;
+  background:var(--card);
+  text-align:center;
+  border-radius:6px;
+}
+
+/* ===================== HIDDEN ===================== */
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <h2>Dashboard</h2>
+  <button class="nav-btn" onclick="show('home')">Home</button>
+  <button class="nav-btn" onclick="show('notes')">Notes</button>
+  <button class="nav-btn" onclick="show('tasks')">Tasks</button>
+  <button class="nav-btn" onclick="show('calendar')">Calendar</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <input id="search" placeholder="Search..." oninput="searchAll()">
+  <button onclick="toggleTheme()">Theme</button>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+<!-- DASHBOARD -->
+<div id="home">
+  <div class="grid">
+    <div class="card">
+      <h3>Total Notes</h3>
+      <p id="noteCount">0</p>
+    </div>
+    <div class="card">
+      <h3>Total Tasks</h3>
+      <p id="taskCount">0</p>
+    </div>
+  </div>
+</div>
+
+<!-- NOTES -->
+<div id="notes" class="hidden">
+  <div class="card">
+    <input id="noteInput" placeholder="Write note...">
+    <button onclick="addNote()">Add</button>
+  </div>
+  <div id="noteList" class="grid"></div>
+</div>
+
+<!-- TASKS -->
+<div id="tasks" class="hidden">
+  <div class="card">
+    <input id="taskInput" placeholder="Task...">
+    <button onclick="addTask()">Add Task</button>
+  </div>
+
+  <div class="board">
+    <div class="column" ondrop="drop(event,'todo')" ondragover="allow(event)">
+      <h3>To Do</h3>
+      <div id="todo"></div>
+    </div>
+
+    <div class="column" ondrop="drop(event,'progress')" ondragover="allow(event)">
+      <h3>Progress</h3>
+      <div id="progress"></div>
+    </div>
+
+    <div class="column" ondrop="drop(event,'done')" ondragover="allow(event)">
+      <h3>Done</h3>
+      <div id="done"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDAR -->
+<div id="calendar" class="hidden">
+  <div class="card">
+    <h3>Simple Calendar</h3>
+    <div id="cal" class="calendar"></div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast">Done</div>
+
+<script>
+/* ===================== STORAGE ===================== */
+let notes = JSON.parse(localStorage.getItem("notes")) || [];
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+/* ===================== NAV ===================== */
+function show(id){
+  document.querySelectorAll(".content > div").forEach(d=>d.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+
+/* ===================== THEME ===================== */
+function toggleTheme(){
+  document.body.classList.toggle("light");
+}
+
+/* ===================== TOAST ===================== */
+function toast(msg){
+  let t=document.getElementById("toast");
+  t.innerText=msg;
+  t.style.display="block";
+  setTimeout(()=>t.style.display="none",2000);
+}
+
+/* ===================== NOTES ===================== */
+function addNote(){
+  let val=document.getElementById("noteInput").value;
+  if(!val) return;
+  notes.push(val);
+  localStorage.setItem("notes",JSON.stringify(notes));
+  document.getElementById("noteInput").value="";
+  renderNotes();
+  toast("Note Added");
+}
+
+function renderNotes(){
+  let box=document.getElementById("noteList");
+  box.innerHTML="";
+  notes.forEach((n,i)=>{
+    box.innerHTML+=`
+      <div class="card">
+        ${n}
+        <button onclick="deleteNote(${i})">X</button>
+      </div>`;
+  });
+  document.getElementById("noteCount").innerText=notes.length;
+}
+
+function deleteNote(i){
+  notes.splice(i,1);
+  localStorage.setItem("notes",JSON.stringify(notes));
+  renderNotes();
+}
+
+/* ===================== TASKS ===================== */
+function addTask(){
+  let val=document.getElementById("taskInput").value;
+  if(!val) return;
+  tasks.push({text:val,status:"todo"});
+  saveTasks();
+  renderTasks();
+  toast("Task Added");
+}
+
+function saveTasks(){
+  localStorage.setItem("tasks",JSON.stringify(tasks));
+}
+
+function renderTasks(){
+  ["todo","progress","done"].forEach(s=>{
+    document.getElementById(s).innerHTML="";
+  });
+
+  tasks.forEach((t,i)=>{
+    let div=document.createElement("div");
+    div.className="task";
+    div.draggable=true;
+    div.ondragstart=()=>drag(i);
+    div.innerText=t.text;
+    document.getElementById(t.status).appendChild(div);
+  });
+
+  document.getElementById("taskCount").innerText=tasks.length;
+}
+
+let draggedIndex=null;
+function drag(i){ draggedIndex=i; }
+
+function allow(e){ e.preventDefault(); }
+
+function drop(e,status){
+  tasks[draggedIndex].status=status;
+  saveTasks();
+  renderTasks();
+}
+
+/* ===================== SEARCH ===================== */
+function searchAll(){
+  let q=document.getElementById("search").value.toLowerCase();
+
+  document.querySelectorAll(".card").forEach(c=>{
+    c.style.display=c.innerText.toLowerCase().includes(q)?"block":"none";
+  });
+}
+
+/* ===================== CALENDAR ===================== */
+function loadCalendar(){
+  let cal=document.getElementById("cal");
+  let days=30;
+  cal.innerHTML="";
+  for(let i=1;i<=days;i++){
+    cal.innerHTML+=`<div class="day">${i}</div>`;
+  }
+}
+
+/* ===================== INIT ===================== */
+renderNotes();
+renderTasks();
+loadCalendar();
+</script>
+
+</body>
+</html>
